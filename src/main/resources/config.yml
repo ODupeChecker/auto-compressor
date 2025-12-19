@@ -1,0 +1,4 @@
+# Base delay is 18 seconds at speed 10. Speed 0 is instant.
+compSpeed: 5
+coin: ""
+compressedCoin: ""
