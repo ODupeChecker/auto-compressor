@@ -116,12 +116,16 @@ public class AutoCompressorPlugin extends JavaPlugin implements CommandExecutor 
     }
 
     private void convertMaterial(Inventory inventory, Material from, Material to) {
-        for (int slot = 0; slot < inventory.getSize(); slot++) {
-            ItemStack item = inventory.getItem(slot);
-            if (item == null || item.getType() != from) {
-                continue;
-            }
-            inventory.setItem(slot, new ItemStack(to, item.getAmount()));
+        int total = countMaterial(inventory, from);
+        if (total <= 0) {
+            return;
+        }
+        removeMaterial(inventory, from, total);
+        int remaining = total;
+        while (remaining > 0) {
+            int stackSize = Math.min(remaining, 64);
+            inventory.addItem(new ItemStack(to, stackSize));
+            remaining -= stackSize;
         }
     }
 
