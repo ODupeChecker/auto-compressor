@@ -1,0 +1,13 @@
+name: AutoCompressor
+main: com.example.autocompressor.AutoCompressorPlugin
+version: 1.0.0
+api-version: 1.21
+commands:
+  setcoin:
+    description: Set the coin item
+  setcompcoin:
+    description: Set the compressed coin item
+  getcompressor:
+    description: Get the auto compressor item
+  compspeed:
+    description: Set compression speed
