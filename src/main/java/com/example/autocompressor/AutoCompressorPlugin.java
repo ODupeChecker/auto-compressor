@@ -312,7 +312,7 @@ public class AutoCompressorPlugin extends JavaPlugin implements CommandExecutor 
         if (meta != null) {
             meta.setDisplayName(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Auto Compressor");
             meta.setLore(List.of(
-                ChatColor.DARK_PURPLE + "An Item That Automatically Compresses Ores/Blocks Into Coins",
+                ChatColor.DARK_PURPLE + "Automatically Compresses Ores/Blocks Into Coins",
                 ChatColor.YELLOW + "" + ChatColor.BOLD + "Legendary Item"
             ));
             meta.getPersistentDataContainer().set(compressorKey, PersistentDataType.BYTE, (byte) 1);
