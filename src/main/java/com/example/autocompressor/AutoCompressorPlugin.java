@@ -137,8 +137,13 @@ public class AutoCompressorPlugin extends JavaPlugin implements CommandExecutor 
         if (coinCount < 64) {
             return false;
         }
+        ItemStack reward = compressedCoinItem.clone();
+        reward.setAmount(1);
+        if (!canFitItem(inventory, reward)) {
+            return false;
+        }
         removeSimilar(inventory, coinItem, 64);
-        inventory.addItem(compressedCoinItem.clone());
+        inventory.addItem(reward);
         return true;
     }
 
@@ -153,6 +158,9 @@ public class AutoCompressorPlugin extends JavaPlugin implements CommandExecutor 
     }
 
     private boolean tryCompressMaterials(Inventory inventory) {
+        if (coinItem == null) {
+            return false;
+        }
         List<CompressionRule> rules = List.of(
             new CompressionRule(Material.DIAMOND, 18),
             new CompressionRule(Material.EMERALD, 18),
@@ -167,10 +175,15 @@ public class AutoCompressorPlugin extends JavaPlugin implements CommandExecutor 
             new CompressionRule(Material.REDSTONE_BLOCK, 12),
             new CompressionRule(Material.LAPIS_BLOCK, 12)
         );
+        ItemStack reward = coinItem.clone();
+        reward.setAmount(1);
         for (CompressionRule rule : rules) {
             if (countMaterial(inventory, rule.material()) >= rule.amount()) {
+                if (!canFitItem(inventory, reward)) {
+                    return false;
+                }
                 removeMaterial(inventory, rule.material(), rule.amount());
-                inventory.addItem(coinItem.clone());
+                inventory.addItem(reward.clone());
                 return true;
             }
         }
@@ -179,7 +192,9 @@ public class AutoCompressorPlugin extends JavaPlugin implements CommandExecutor 
 
     private int countMaterial(Inventory inventory, Material material) {
         int count = 0;
-        for (ItemStack item : inventory.getContents()) {
+        int size = getStorageSize(inventory);
+        for (int slot = 0; slot < size; slot++) {
+            ItemStack item = inventory.getItem(slot);
             if (item != null && item.getType() == material) {
                 count += item.getAmount();
             }
@@ -189,7 +204,8 @@ public class AutoCompressorPlugin extends JavaPlugin implements CommandExecutor 
 
     private void removeMaterial(Inventory inventory, Material material, int amount) {
         int remaining = amount;
-        for (int slot = 0; slot < inventory.getSize(); slot++) {
+        int size = getStorageSize(inventory);
+        for (int slot = 0; slot < size; slot++) {
             ItemStack item = inventory.getItem(slot);
             if (item == null || item.getType() != material) {
                 continue;
@@ -208,7 +224,9 @@ public class AutoCompressorPlugin extends JavaPlugin implements CommandExecutor 
 
     private int countSimilar(Inventory inventory, ItemStack target) {
         int count = 0;
-        for (ItemStack item : inventory.getContents()) {
+        int size = getStorageSize(inventory);
+        for (int slot = 0; slot < size; slot++) {
+            ItemStack item = inventory.getItem(slot);
             if (item != null && item.isSimilar(target)) {
                 count += item.getAmount();
             }
@@ -218,7 +236,8 @@ public class AutoCompressorPlugin extends JavaPlugin implements CommandExecutor 
 
     private void removeSimilar(Inventory inventory, ItemStack target, int amount) {
         int remaining = amount;
-        for (int slot = 0; slot < inventory.getSize(); slot++) {
+        int size = getStorageSize(inventory);
+        for (int slot = 0; slot < size; slot++) {
             ItemStack item = inventory.getItem(slot);
             if (item == null || !item.isSimilar(target)) {
                 continue;
@@ -233,6 +252,32 @@ public class AutoCompressorPlugin extends JavaPlugin implements CommandExecutor 
                 break;
             }
         }
+    }
+
+    private boolean canFitItem(Inventory inventory, ItemStack item) {
+        int maxStack = item.getMaxStackSize();
+        int remaining = item.getAmount();
+        int size = getStorageSize(inventory);
+        for (int slot = 0; slot < size; slot++) {
+            ItemStack current = inventory.getItem(slot);
+            if (current == null || current.getType().isAir()) {
+                remaining -= Math.min(maxStack, remaining);
+            } else if (current.isSimilar(item) && current.getAmount() < maxStack) {
+                int space = maxStack - current.getAmount();
+                remaining -= Math.min(space, remaining);
+            }
+            if (remaining <= 0) {
+                return true;
+            }
+        }
+        return remaining <= 0;
+    }
+
+    private int getStorageSize(Inventory inventory) {
+        if (inventory instanceof org.bukkit.inventory.PlayerInventory playerInventory) {
+            return playerInventory.getStorageContents().length;
+        }
+        return inventory.getSize();
     }
 
     @Override
@@ -264,6 +309,7 @@ public class AutoCompressorPlugin extends JavaPlugin implements CommandExecutor 
             return;
         }
         coinItem = item.clone();
+        coinItem.setAmount(1);
         saveItemToConfig("coin", coinItem);
         player.sendMessage(ChatColor.GREEN + "Coin item set.");
     }
@@ -275,6 +321,7 @@ public class AutoCompressorPlugin extends JavaPlugin implements CommandExecutor 
             return;
         }
         compressedCoinItem = item.clone();
+        compressedCoinItem.setAmount(1);
         saveItemToConfig("compressedCoin", compressedCoinItem);
         player.sendMessage(ChatColor.GREEN + "Compressed coin item set.");
     }
@@ -313,6 +360,7 @@ public class AutoCompressorPlugin extends JavaPlugin implements CommandExecutor 
             meta.setDisplayName(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Auto Compressor");
             meta.setLore(List.of(
                 ChatColor.DARK_PURPLE + "Automatically Compresses Ores/Blocks Into Coins",
+                ChatColor.DARK_PURPLE + "Only works while in offhand",
                 ChatColor.YELLOW + "" + ChatColor.BOLD + "Legendary Item"
             ));
             meta.getPersistentDataContainer().set(compressorKey, PersistentDataType.BYTE, (byte) 1);
@@ -324,7 +372,13 @@ public class AutoCompressorPlugin extends JavaPlugin implements CommandExecutor 
     private void loadSettings() {
         FileConfiguration config = getConfig();
         coinItem = loadItemFromConfig("coin");
+        if (coinItem != null) {
+            coinItem.setAmount(1);
+        }
         compressedCoinItem = loadItemFromConfig("compressedCoin");
+        if (compressedCoinItem != null) {
+            compressedCoinItem.setAmount(1);
+        }
         compSpeed = config.getInt("compSpeed", 5);
         if (compSpeed < 0 || compSpeed > 10) {
             compSpeed = 5;
